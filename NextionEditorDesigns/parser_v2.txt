@@ -1,0 +1,115 @@
+// ==============================================================================
+// 1. BUFFER BIRIKIMI KORUMASI VE BINARY PROTOKOL ÇÖZÜMLEME (16 BAYT PAKET)
+// ==============================================================================
+// Eger seri port tamponunda cok fazla eski paket birikmisse (gecikmeyi onlemek icin)
+// en guncel paketlere hizla yaklas.
+while(usize>=64)
+{
+  udelete 16
+}
+while(usize>=16)
+{
+  if(u[0]==170)
+  {
+    sys0=u[0]^u[1]^u[2]^u[3]^u[4]^u[5]^u[6]^u[7]^u[8]^u[9]^u[10]^u[11]^u[12]^u[13]^u[14]
+    if(sys0==u[15])
+    {
+      wd_cnt.val=0
+      // Byte 2 & 3: RPM (16-bit Big Endian)
+      sys1=u[2]*256+u[3]
+      rpm_val.val=sys1
+      // Byte 4: Speed & Byte 5: Gear
+      speed_val.val=u[4]
+      gear_val.val=u[5]
+      // Byte 14: Error Code
+      err.val=u[14]
+      udelete 16
+    }else
+    {
+      udelete 1
+    }
+  }else
+  {
+    udelete 1
+  }
+}
+// ==============================================================================
+// 2. WATCHDOG VE UYARI EKRANINA GEÇIS
+// ==============================================================================
+if(wd_cnt.val<20)
+{
+  wd_cnt.val=wd_cnt.val+1
+}
+// ~500ms veri gelmediyse uyari sayfasina gec (Debug icin simdilik kapali)
+if(wd_cnt.val>=16)
+{
+  if(link_ok.val==1)
+  {
+    link_ok.val=0
+    last_gear.val=-1
+    last_rpm.val=-1
+    last_err.val=-1
+    last_speed.val=-1
+    // page sinyal_yok  // Debug modunda sayfa degismemesi icin kapatildi
+  }
+}else
+{
+  if(link_ok.val==0)
+  {
+    link_ok.val=1
+    t_status.txt="CONNECTED"
+    t_status.pco=2016
+  }
+  // ============================================================================
+  // 3. EKRAN ÇIZIMLERI (YALNIZCA DEGER DEGISTIGINDE - DIRTY CHECKING)
+  // ============================================================================
+  // Hiz (Number: n_speed)
+  if(speed_val.val!=last_speed.val)
+  {
+    last_speed.val=speed_val.val
+    n_speed.val=speed_val.val
+  }
+  // Vites (Number: n_gear -> 0 Bos/N, 1-6 Vitesler)
+  if(gear_val.val!=last_gear.val)
+  {
+    last_gear.val=gear_val.val
+    n_gear.val=gear_val.val
+  }
+  // RPM Bar (%1 hassasiyetle 0-13500 RPM olcekleme)
+  sys2=rpm_val.val*100/13500
+  if(sys2>100)
+  {
+    sys2=100
+  }
+  if(sys2!=last_rpm.val)
+  {
+    last_rpm.val=sys2
+    rpm_bar.val=sys2
+  }
+  // Coklu Hata Kodu Destegi
+  if(err.val!=last_err.val)
+  {
+    last_err.val=err.val
+    if(err.val==0)
+    {
+      t_err.txt="SYSTEM OK"
+      t_err.pco=2016
+    }else if(err.val==1)
+    {
+      t_err.txt="APPS FAULT"
+      t_err.pco=63488
+    }else if(err.val==2)
+    {
+      t_err.txt="OIL PRESS"
+      t_err.pco=63488
+    }else if(err.val==3)
+    {
+      t_err.txt="OVERHEAT"
+      t_err.pco=64512
+    }else
+    {
+      t_err.txt="FAULT"
+      t_err.pco=63488
+    }
+  }
+}
